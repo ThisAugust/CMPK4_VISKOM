@@ -1,0 +1,59 @@
+# Python environments, bytecode, caches, and build products
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Downloaded model weights (keep model source code and download scripts)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.pkl
+*.h5
+*.hdf5
+*.tflite
+/weights/
+/checkpoints/
+/pretrained/
+/model_cache/
+.cache/
+.huggingface/
+
+# Generated/intermediate experiment files; retain data/raw/ and curated reports
+/outputs/
+/runs/
+/logs/
+/tmp/
+/temp/
+/data/processed/
+/data/generated_masks/
+*.log
+*.tmp
+*.bak
+
+# Local credentials (keep a shareable example)
+.env
+.env.*
+!.env.example
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
