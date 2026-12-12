@@ -1,59 +1,31 @@
-# Python environments, bytecode, caches, and build products
-.venv/
-venv/
-env/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.ipynb_checkpoints/
-.coverage
-htmlcov/
-build/
-dist/
-*.egg-info/
+# Temporary: ignore each existing file individually.
+# Remove the exact line for any file you want to add to Git.
+# Newly created files must be added here individually.
 
-# Downloaded model weights (keep model source code and download scripts)
-*.pt
-*.pth
-*.ckpt
-*.safetensors
-*.onnx
-*.pkl
-*.h5
-*.hdf5
-*.tflite
-/weights/
-/checkpoints/
-/pretrained/
-/model_cache/
-.cache/
-.huggingface/
-
-# Generated/intermediate experiment files; retain data/raw/ and curated reports
-/outputs/
-/runs/
-/logs/
-/tmp/
-/temp/
-/data/processed/
-/data/generated_masks/
-*.log
-*.tmp
-*.bak
-
-# Local credentials (keep a shareable example)
-.env
-.env.*
-!.env.example
-
-# Editor and OS files
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-Thumbs.db
-Desktop.ini
+/__pycache__/demo.cpython-310.pyc
+/__pycache__/experiments.cpython-310.pyc
+/__pycache__/inpainting.cpython-310.pyc
+/__pycache__/run_all.cpython-310.pyc
+/.gitignore
+/.pytest_cache/.gitignore
+/.pytest_cache/CACHEDIR.TAG
+/.pytest_cache/README.md
+/.pytest_cache/v/cache/lastfailed
+/.pytest_cache/v/cache/nodeids
+/.pytest_cache/v/cache/stepwise
+/01_Eksperimen_Inpainting_Kaggle.ipynb
+/02_Demo_Gambar_Baru_Kaggle.ipynb
+/AI_DECLARATION.md
+/config.json
+/demo.py
+/experiments.py
+/HIPOTESIS.md
+/inpainting.py
+/LOGBOOK.md
+/README.md
+/requirements.txt
+/run_all.py
+/tests/__pycache__/test_pipeline.cpython-310-pytest-8.3.3.pyc
+/tests/test_pipeline.py
+/tools/__pycache__/build_notebooks.cpython-310.pyc
+/tools/build_notebooks.py

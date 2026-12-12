@@ -5,3 +5,4 @@ NRP: 5054241046
 | Tanggal | Kegiatan | Hasil singkat | Keputusan berikutnya |
 | --- | --- | --- | --- |
 | 11 Desember 2026 | Memeriksa penugasan NRP, memilih skenario dan metode, serta menulis hipotesis awal dengan bantuan perapian bahasa dari AI. | Track I; mask persegi 10%, 25%, dan 40%; skenario object removal di jalan kampus; metode Telea, LaMa, dan SD 1.5 Inpainting. Satu hipotesis awal telah ditulis. Belum ada eksperimen. | Commit hipotesis sebelum eksperimen dan mengambil foto pribadi beserta frame NRP. |
+| 11 Desember 2026 | Menyiapkan notebook eksperimen Kaggle dan notebook demo gambar baru dengan bantuan AI. | Kode Telea/LaMa/SD, metrik, ablation, dan rekap responden tersedia. 15 tes lokal lolos pada data sintetis; jalur deep model diuji dengan stub, bukan bobot asli. Belum ada eksperimen foto pribadi atau pengujian GPU Kaggle. | Memasukkan foto dan frame NRP, memeriksa mask, lalu menjalankan notebook di Kaggle setelah hipotesis di-commit. |
