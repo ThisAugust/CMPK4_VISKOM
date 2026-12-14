@@ -6,11 +6,17 @@ NRP **5054241046**: D1=6 (Track I), D2 mod 3=1 (model deep kedua), D3 mod 3=0 (m
 Metode: **Telea, LaMa pretrained, Stable Diffusion 1.5 Inpainting**. Skenario: object removal di jalan kampus.
 Tidak ada training/epoch; `sd_steps` adalah jumlah langkah inferensi.
 
+## Foto yang perlu disiapkan
+
+Untuk eksperimen wajib, siapkan **minimal 10 foto utuh dan 10 frame NRP + tanggal**. Tiap frame pendamping diambil di lokasi yang sama dengan foto pasangannya. Simpan file asli beserta EXIF di `data/raw/`, misalnya `data/raw/photos/jalan01.jpg` dan `data/raw/nrp/jalan01_nrp.jpg`. Gunakan foto utuh jalan kampus dengan latar yang ingin direkonstruksi. Siapkan minimal dua foto dengan wilayah mask bertekstur (misalnya rumput dan paving) dan minimal satu kasus mask besar yang memotong struktur (misalnya marka atau tepi trotoar).
+
+Eksperimen menutup area pada foto utuh dengan mask persegi seluas 10%, 25%, dan 40%, lalu memakai foto sebelum dimask sebagai acuan. Sepuluh foto utuh sudah menjadi ground truth untuk 30 masukan bermask. Skenario penghapusan benda ditunjukkan melalui demo terpisah yang menerima foto berobjek dan mask. Saat live demo, citra dan mask baru berasal dari dosen. Untuk latihan sendiri, satu foto berobjek dan satu mask PNG sudah cukup.
+
 ## Jalankan di Kaggle
 
 1. Import `01_Eksperimen_Inpainting_Kaggle.ipynb`, aktifkan GPU dan Internet.
-2. Tambahkan dataset pribadi: `raw/photos/nama.jpg` dan `raw/nrp/nama_nrp.jpg`. Minimal 10 foto asli dengan EXIF, masing-masing satu frame NRP + tanggal. File asli tidak ditimpa.
-3. Di bagian Pengaturan data, isi `DATA_ROOT`, minimal dua `TEXTURE_FILES`, dan satu `STRUCTURE_FILES`. Periksa lokasi mask di preview; pusat mask dapat diubah melalui `CENTERS`.
+2. Tambahkan dataset pribadi yang berisi folder `raw/photos/` dan `raw/nrp/`.
+3. Di bagian Pengaturan data, isi `DATA_ROOT`, minimal dua `TEXTURE_FILES`, dan satu `STRUCTURE_FILES`. Periksa lokasi mask di preview. Lihat apakah mask 40% memotong garis atau tepi pada foto struktur. Ubah `CENTERS` jika perlu.
 4. Tetapkan prompt per foto bila digunakan dan commit `HIPOTESIS.md` sebelum eksperimen. Jalankan seluruh notebook.
 5. Simpan versi notebook beserta output. Folder `CMPK4_VISKOM/pretrained` dapat digunakan lagi untuk demo.
 
@@ -18,7 +24,7 @@ Notebook sudah memuat kode pendukung; tidak perlu clone repositori. Dependensi d
 
 ## Demo gambar baru
 
-Import `02_Demo_Gambar_Baru_Kaggle.ipynb`. Isi `IMAGE_PATH`, `MASK_PATH`, `METHOD`, dan `PROMPT`. Mask putih/nonzero berarti diisi, hitam berarti dipertahankan. Mask kosong pada konfigurasi berarti buat persegi otomatis.
+Import `02_Demo_Gambar_Baru_Kaggle.ipynb`. Isi `IMAGE_PATH`, `MASK_PATH`, `METHOD`, dan `PROMPT`. Gunakan pasangan citra dan mask dari dosen saat live demo. Untuk latihan object removal, mask PNG harus seukuran foto setelah orientasi EXIF. Warnai objek yang akan dihapus dengan putih dan area lain dengan hitam. Isi `PROMPT` dengan latar yang diinginkan untuk SD. `comparison.png` menampilkan foto sebelum penghapusan, masukan bermask, dan hasil tiap metode beserta zoom. Mask yang dikosongkan akan memakai persegi otomatis.
 
 Untuk memakai bobot lama, tambahkan output eksperimen sebagai input Kaggle, arahkan `MODEL_DIR` ke folder `pretrained`, dan aktifkan `OFFLINE_WEIGHTS`. Dependensi harus tetap terpasang. Bobot LaMa adalah `big-lama.pt`; SD berupa folder `sd15_inpainting/`. Gambar hasil bukan file model.
 
@@ -26,7 +32,7 @@ Untuk memakai bobot lama, tambahkan output eksperimen sebagai input Kaggle, arah
 
 ## Reproduksi melalui terminal
 
-Setelah dependensi terpasang dan path pada `config.json` serta manifest diisi:
+Pasang dependensi dengan `python -m pip install -r requirements.txt`. Salin manifest yang dibuat notebook ke `data/manifest.csv`, lalu cek `config.json` dan samakan parameter dengan run Kaggle. Jalankan dari root repositori.
 
 ```bash
 python run_all.py
