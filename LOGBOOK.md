@@ -8,3 +8,4 @@ NRP: 5054241046
 | 11 Desember 2026 | Menyiapkan notebook eksperimen Kaggle dan notebook demo gambar baru dengan bantuan AI. | Kode Telea/LaMa/SD, metrik, ablation, dan rekap responden tersedia. 15 tes lokal lolos pada data sintetis; jalur deep model diuji dengan stub, bukan bobot asli. Belum ada eksperimen foto pribadi atau pengujian GPU Kaggle. | Memasukkan foto dan frame NRP, memeriksa mask, lalu menjalankan notebook di Kaggle setelah hipotesis di-commit. |
 |13 Desember 2026| Foto| Foto|Foto.|
 | 14 Desember 2026 | Memeriksa aturan ground truth, variasi mask berdasarkan NRP, dan input live demo pada PDF tugas dengan bantuan Codex. | Eksperimen memakai foto utuh sebelum dimask. Demo object removal menerima citra dan mask baru serta menampilkan foto sebelum penghapusan. | Masukkan foto pribadi dan frame NRP, periksa area mask, lalu jalankan eksperimen. |
+|16 Desember 2026| edit picture| tambahin photoshop for removal background| inference
