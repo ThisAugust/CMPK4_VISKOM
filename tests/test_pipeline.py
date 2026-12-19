@@ -152,7 +152,7 @@ def make_data(tmp_path, count=10):
         image.save(root / "photos" / f"p{index}.jpg", exif=exif)
         image.save(root / "nrp" / f"p{index}_nrp.jpg")
     config = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text())
-    config.update(data_root=str(root), manifest=str(tmp_path / "manifest.csv"),
+    config.update(data_root=str(root), manifest=str(tmp_path / "manifest.csv"), require_edited=False,
                   output_dir=str(tmp_path / "outputs"), model_dir=str(tmp_path / "weights"), device="cpu")
     experiments.make_manifest(root, config["manifest"], ["p0.jpg", "p1.jpg"] if count > 1 else ["p0.jpg"],
                               ["p0.jpg"])
@@ -206,6 +206,62 @@ def test_pipeline_artifacts_resume_and_real_vote_validation(tmp_path, monkeypatc
         experiments.summarize_votes(output)
     with pytest.raises(ValueError, match="berubah"):
         experiments.run_experiment({**config, "sd_steps": 8})
+
+
+def test_coin_experiment_uses_edited_input_and_original_for_metrics(tmp_path, monkeypatch):
+    for folder in ("raw", "Edited", "nrp"):
+        (tmp_path / folder).mkdir()
+    original = tmp_path / "raw" / "foto01.png"
+    edit = tmp_path / "Edited" / "foto01.png"
+    reference = synthetic(256, 256)
+    edited = reference.copy()
+    edited[120:135, 120:135] = (240, 200, 50)
+    edited[0, 0] = 4  # Minor export variation outside the coin mask.
+    Image.fromarray(reference).save(original)
+    original_bytes = original.read_bytes()
+    Image.fromarray(reference).save(tmp_path / "nrp" / "foto01_nrp.png")
+    config = json.loads((Path(__file__).resolve().parents[1] / "config.json").read_text())
+    config.update(data_root=str(tmp_path), manifest=str(tmp_path / "manifest.csv"),
+                  output_dir=str(tmp_path / "outputs"), model_dir=str(tmp_path / "weights"),
+                  validate_assignment=False, image_size=256, methods=["telea"])
+
+    with pytest.raises(FileNotFoundError, match="Editan belum ada"):
+        experiments.make_manifest(tmp_path, config["manifest"], require_edited=True)
+    Image.fromarray(edited).save(edit)
+    manifest = experiments.make_manifest(tmp_path, config["manifest"], require_edited=True)
+    assert manifest.iloc[0]["edited_image"] == "Edited/foto01.png"
+
+    class TestEngine(Inpainter):
+        def __init__(self, method, config):
+            super().__init__(method, config)
+            self.provenance = {"method": method}
+
+        def predict(self, source, mask, **kwargs):
+            assert np.array_equal(source, edited)
+            assert np.all(mask[120:135, 120:135] > 0)
+            return super().predict(source, mask, **kwargs)
+
+    class TestMetric:
+        def __init__(self, *_):
+            pass
+
+        def __call__(self, original_rgb, result, mask):
+            assert np.array_equal(original_rgb, reference)
+            values, _ = region_metrics(original_rgb, result, mask)
+            return {**values, "lpips_full": -99., "lpips_mask": -99.}
+
+    monkeypatch.setattr(experiments, "Inpainter", TestEngine)
+    monkeypatch.setattr(experiments, "Metrics", TestMetric)
+    summary = experiments.run_experiment(config)
+    assert list(summary.target_ratio) == [0.1, 0.25, 0.4]
+    assert len(pd.read_csv(Path(config["output_dir"]) / "ablation.csv")) == 4
+    assert original.read_bytes() == original_bytes
+
+    edited[0, 0] = 255
+    Image.fromarray(edited).save(edit)
+    row = manifest.iloc[0].to_dict()
+    with pytest.raises(ValueError, match="di luar mask 10%"):
+        experiments.load_experiment_images(config, row)
 
 
 @pytest.mark.parametrize("name", ["01_Eksperimen_Inpainting_Kaggle.ipynb", "02_Demo_Gambar_Baru_Kaggle.ipynb"])

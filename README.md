@@ -8,14 +8,14 @@ Tidak ada training/epoch; `sd_steps` adalah jumlah langkah inferensi.
 
 ## Foto yang perlu disiapkan
 
-Untuk eksperimen wajib, siapkan **minimal 10 foto utuh dan 10 frame NRP + tanggal**. Tiap frame pendamping diambil di lokasi yang sama dengan foto pasangannya. Simpan file asli beserta EXIF di `data/raw/`, misalnya `data/raw/photos/jalan01.jpg` dan `data/raw/nrp/jalan01_nrp.jpg`. Gunakan foto utuh jalan kampus dengan latar yang ingin direkonstruksi. Siapkan minimal dua foto dengan wilayah mask bertekstur (misalnya rumput dan paving) dan minimal satu kasus mask besar yang memotong struktur (misalnya marka atau tepi trotoar).
+Siapkan minimal 10 set, misalnya `data/raw/foto01.jpg` (foto asli dengan EXIF), `data/Edited/foto01.png` (salinan dengan koin), dan `data/nrp/foto01_nrp.jpg` (frame NRP + tanggal di lokasi yang sama). Ekspor foto dengan koin sebagai PNG pada ukuran dan orientasi yang sama. Pertahankan piksel latar dan letakkan koin beserta bayangannya di dalam mask terkecil pada crop tengah. Siapkan minimal dua foto dengan area mask bertekstur dan minimal satu kasus mask besar yang memotong struktur.
 
-Eksperimen menutup area pada foto utuh dengan mask persegi seluas 10%, 25%, dan 40%, lalu memakai foto sebelum dimask sebagai acuan. Sepuluh foto utuh sudah menjadi ground truth untuk 30 masukan bermask. Skenario penghapusan benda ditunjukkan melalui demo terpisah yang menerima foto berobjek dan mask. Saat live demo, citra dan mask baru berasal dari dosen. Untuk latihan sendiri, satu foto berobjek dan satu mask PNG sudah cukup.
+Eksperimen menutup koin pada foto editan dengan mask persegi seluas 10%, 25%, dan 40%. Foto asli menjadi acuan metrik. Saat live demo, citra dan mask baru berasal dari dosen.
 
 ## Jalankan di Kaggle
 
 1. Import `01_Eksperimen_Inpainting_Kaggle.ipynb`, aktifkan GPU dan Internet.
-2. Tambahkan dataset pribadi yang berisi folder `raw/photos/` dan `raw/nrp/`.
+2. Tambahkan dataset pribadi yang berisi folder `raw/`, `Edited/`, dan `nrp/`.
 3. Di bagian Pengaturan data, isi `DATA_ROOT`, minimal dua `TEXTURE_FILES`, dan satu `STRUCTURE_FILES`. Periksa lokasi mask di preview. Lihat apakah mask 40% memotong garis atau tepi pada foto struktur. Ubah `CENTERS` jika perlu.
 4. Tetapkan prompt per foto bila digunakan dan commit `HIPOTESIS.md` sebelum eksperimen. Jalankan seluruh notebook.
 5. Simpan versi notebook beserta output. Folder `CMPK4_VISKOM/pretrained` dapat digunakan lagi untuk demo.

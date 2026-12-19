@@ -1,7 +1,8 @@
 {
-  "data_root": "data/raw",
+  "data_root": "data",
+  "require_edited": true,
   "manifest": "data/manifest.csv",
-  "output_dir": "outputs/experiment",
+  "output_dir": "outputs/experiment_coin",
   "model_dir": "pretrained",
   "image_size": 512,
   "mask_ratios": [0.1, 0.25, 0.4],

@@ -19,10 +19,10 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 
 def make_manifest(data_root, destination, texture_files=(), structure_files=(),
-                  prompts=None, centers=None):
-    """Create CSV from raw/photos and raw/nrp without inventing annotations."""
+                  prompts=None, centers=None, *, require_edited=False):
+    """Pair originals, NRP frames and, when requested, coin edits by stem."""
     root = Path(data_root).resolve()
-    photo_dir = root / "photos"
+    photo_dir = root / ("raw" if require_edited else "photos")
     nrp_dir = root / "nrp"
     if not photo_dir.is_dir():
         raise FileNotFoundError(f"Buat folder foto utama: {photo_dir}")
@@ -34,6 +34,18 @@ def make_manifest(data_root, destination, texture_files=(), structure_files=(),
     for named in (set(texture_files), set(structure_files), set(prompts), set(centers)):
         if not named <= filenames:
             raise ValueError(f"Nama foto tidak ditemukan: {sorted(named - filenames)}")
+    edits = {}
+    if require_edited:
+        for path in sorted((root / "Edited").glob("*")):
+            if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
+                stem = path.stem.casefold()
+                if stem in edits:
+                    raise ValueError(f"Lebih dari satu editan untuk {path.stem} di {path.parent}.")
+                edits[stem] = path
+        missing = [p.name for p in photos if p.stem.casefold() not in edits]
+        if missing:
+            raise FileNotFoundError(f"Editan belum ada di {root / 'Edited'} untuk: {', '.join(missing)}. "
+                                    "Gunakan nama dasar yang sama, misalnya foto01.png untuk foto01.jpg.")
     rows = []
     for index, path in enumerate(photos, start=1):
         matches = sorted(p for p in nrp_dir.glob("*") if p.suffix.lower() in IMAGE_SUFFIXES
@@ -41,11 +53,14 @@ def make_manifest(data_root, destination, texture_files=(), structure_files=(),
         if len(matches) > 1:
             raise ValueError(f"Frame NRP ambigu untuk {path.name}")
         cx, cy = centers.get(path.name, (0.5, 0.5))
-        rows.append({"id": f"foto{index:02d}", "image": path.relative_to(root).as_posix(),
-                     "nrp_frame": matches[0].relative_to(root).as_posix() if matches else "",
-                     "prompt": prompts.get(path.name, ""), "center_x": cx, "center_y": cy,
-                     "texture": int(path.name in texture_files),
-                     "structure": int(path.name in structure_files)})
+        row = {"id": f"foto{index:02d}", "image": path.relative_to(root).as_posix(),
+               "nrp_frame": matches[0].relative_to(root).as_posix() if matches else "",
+               "prompt": prompts.get(path.name, ""), "center_x": cx, "center_y": cy,
+               "texture": int(path.name in texture_files),
+               "structure": int(path.name in structure_files)}
+        if require_edited:
+            row["edited_image"] = edits[path.stem.casefold()].relative_to(root).as_posix()
+        rows.append(row)
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(destination, index=False)
@@ -58,8 +73,12 @@ def load_manifest(config):
         raise FileNotFoundError(f"Manifest belum ada: {path}. Isi melalui notebook terlebih dahulu.")
     frame = pd.read_csv(path, keep_default_na=False)
     needed = {"id", "image", "nrp_frame", "prompt", "center_x", "center_y", "texture", "structure"}
+    if config.get("require_edited", False) and "edited_image" not in frame:
+        raise ValueError("Manifest belum punya kolom edited_image. Buat ulang lewat pengaturan data notebook.")
     if not needed <= set(frame):
         raise ValueError(f"Kolom manifest kurang: {needed - set(frame)}")
+    if "edited_image" in frame and (frame.edited_image.eq("").any() or frame.edited_image.duplicated().any()):
+        raise ValueError("Setiap foto asli harus memiliki tepat satu file editan yang berbeda.")
     if frame.empty or frame.id.duplicated().any() or frame.image.duplicated().any():
         raise ValueError("Manifest kosong atau memiliki ID/foto duplikat")
     if not all(re.fullmatch(r"[A-Za-z0-9_-]+", str(x)) for x in frame.id):
@@ -97,34 +116,65 @@ def load_manifest(config):
             raise ValueError(f"EXIF tidak ditemukan: {photo.name}. Gunakan file foto asli.")
         companion = root / row["nrp_frame"] if row["nrp_frame"] else None
         if strict and (companion is None or not companion.is_file()):
-            raise FileNotFoundError(f"Frame NRP belum ada untuk {photo.name}; gunakan raw/nrp/<nama>_nrp.jpg")
+            raise FileNotFoundError(f"Frame NRP belum ada untuk {photo.name}; gunakan nrp/<nama>_nrp.jpg.")
         if companion is not None and companion.is_file():
             with Image.open(companion) as image:
                 image.verify()
         for ratio in config["mask_ratios"]:
             square_mask((size, size), float(ratio), (float(row["center_x"]), float(row["center_y"])))
-        audit.append({"id": row["id"], "image": row["image"], "sha256": sha256(photo),
-                      "width": dimensions[0], "height": dimensions[1], "has_exif": has_exif,
-                      "nrp_frame": row["nrp_frame"],
-                      "nrp_sha256": sha256(companion) if companion and companion.is_file() else ""})
+        entry = {"id": row["id"], "image": row["image"], "sha256": sha256(photo),
+                 "width": dimensions[0], "height": dimensions[1], "has_exif": has_exif,
+                 "nrp_frame": row["nrp_frame"],
+                 "nrp_sha256": sha256(companion) if companion and companion.is_file() else ""}
+        if "edited_image" in row:
+            edited = root / row["edited_image"]
+            if not edited.is_file():
+                raise FileNotFoundError(f"Editan belum ada: {edited}")
+            entry.update(edited_image=row["edited_image"], edited_sha256=sha256(edited))
+        audit.append(entry)
     if len({a["sha256"] for a in audit}) != len(audit):
         raise ValueError("Isi foto duplikat ditemukan; gunakan foto yang berbeda.")
     return frame, audit
+
+
+def load_experiment_images(config, row):
+    root = Path(config["data_root"])
+    size = config["image_size"]
+    reference, transform = experiment_image(root / row["image"], size)
+    if "edited_image" not in row:
+        return reference, reference, transform
+    edited_path = root / row["edited_image"]
+    edited, edited_transform = experiment_image(edited_path, size)
+    if edited_transform != transform:
+        raise ValueError(f"{edited_path.name}: ukuran/orientasi berbeda dari foto asli. Jangan crop atau resize.")
+    smallest = min(config["mask_ratios"])
+    mask = square_mask(reference.shape, smallest, (float(row["center_x"]), float(row["center_y"])))
+    # Ignore small export/decoder differences while checking where the coin was added.
+    difference = np.abs(edited.astype(np.int16) - reference.astype(np.int16))
+    changed = np.any(difference > 4, axis=-1)
+    if not changed.any():
+        raise ValueError(f"{edited_path.name}: perubahan tidak terlihat di crop tengah. Cek letak koin.")
+    if changed[mask == 0].any():
+        raise ValueError(f"{edited_path.name}: ada piksel yang berubah di luar mask {smallest:.0%}. "
+                         "Cek CENTERS, tutup seluruh koin dan bayangannya, lalu ekspor PNG tanpa mengubah latar.")
+    return reference, edited, transform
 
 
 def prepare_cases(config, manifest):
     output = Path(config["output_dir"])
     cases = []
     for row in manifest.to_dict("records"):
-        rgb, transform = experiment_image(Path(config["data_root"]) / row["image"], config["image_size"])
+        reference, edited, transform = load_experiment_images(config, row)
         for ratio in config["mask_ratios"]:
             case_id = f"{row['id']}_mask{round(ratio * 100):02d}"
             folder = output / "cases" / case_id
             folder.mkdir(parents=True, exist_ok=True)
-            mask = square_mask(rgb.shape, ratio, (float(row["center_x"]), float(row["center_y"])))
-            Image.fromarray(rgb).save(folder / "reference.png")
+            mask = square_mask(reference.shape, ratio, (float(row["center_x"]), float(row["center_y"])))
+            Image.fromarray(reference).save(folder / "reference.png")
+            if "edited_image" in row:
+                Image.fromarray(edited).save(folder / "edited.png")
             Image.fromarray(mask).save(folder / "mask.png")
-            Image.fromarray(masked_input(rgb, mask)).save(folder / "input.png")
+            Image.fromarray(masked_input(edited, mask)).save(folder / "input.png")
             metadata = {**row, "case_id": case_id, "target_ratio": ratio,
                         "actual_ratio": float((mask > 0).mean()), "transform": transform}
             save_json(folder / "case.json", metadata)
@@ -136,7 +186,9 @@ def read_case(output, case):
     folder = Path(output) / "cases" / case["case_id"]
     with Image.open(folder / "mask.png") as image:
         mask = np.array(image.convert("L"))
-    return np.array(read_rgb(folder / "reference.png")), mask, folder
+    reference = np.array(read_rgb(folder / "reference.png"))
+    source = np.array(read_rgb(folder / "edited.png")) if "edited_image" in case else reference
+    return source, reference, mask, folder
 
 
 def build_summaries(output):
@@ -152,9 +204,12 @@ def build_summaries(output):
             mask = np.array(image)
         methods = [m for m in METHODS if m in set(group.method)]
         paths = [folder / "input.png"] + [folder / f"{m}.png" for m in methods] + [folder / "reference.png"]
+        titles = ["Input bermask"] + methods + ["Ground truth"]
+        if (folder / "edited.png").is_file():
+            paths.insert(0, folder / "edited.png")
+            titles.insert(0, "Foto dengan koin")
         images = [np.array(read_rgb(p)) for p in paths]
-        save_grid(output / "grids" / f"{case_id}.png", images,
-                  ["Input bermask"] + methods + ["Ground truth"], mask)
+        save_grid(output / "grids" / f"{case_id}.png", images, titles, mask)
     return summary
 
 
@@ -170,14 +225,14 @@ def run_ablation(config, cases, metrics):
     records = []
     try:
         for case in chosen:
-            rgb, mask, _ = read_case(output, case)
+            source, reference, mask, _ = read_case(output, case)
             for radius in config["ablation_radii"]:
-                result, seconds = engine.timed_predict(rgb, mask, radius=radius)
+                result, seconds = engine.timed_predict(source, mask, radius=radius)
                 destination = output / "ablation" / f"{case['case_id']}_r{radius}.png"
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 Image.fromarray(result).save(destination)
                 records.append({"case_id": case["case_id"], "radius": radius, "seconds": seconds,
-                                **metrics(rgb, result, mask)})
+                                **metrics(reference, result, mask)})
     finally:
         engine.close()
     frame = pd.DataFrame(records)
@@ -211,8 +266,9 @@ def prepare_survey(config, cases):
         for sequence, index in enumerate(ordered, start=1):
             case = selected[index]
             methods = rng.permutation(METHODS)
-            rgb, mask, case_folder = read_case(output, case)
-            images = [masked_input(rgb, mask)] + [np.array(read_rgb(case_folder / f"{m}.png")) for m in methods]
+            case_folder = output / "cases" / case["case_id"]
+            paths = [case_folder / "input.png"] + [case_folder / f"{m}.png" for m in methods]
+            images = [np.array(read_rgb(p)) for p in paths]
             save_grid(folder / respondent / f"{sequence:02d}_{case['case_id']}.png", images,
                       ["Input bermask", "A", "B", "C"])
             for choice, method in zip("ABC", methods):
@@ -273,12 +329,12 @@ def run_experiment(config):
     manifest.to_csv(output / "manifest_used.csv", index=False)
     pd.DataFrame(audit).to_csv(output / "data_audit.csv", index=False)
     seed_everything(config["seed"])
-    cases = prepare_cases(config, manifest)
-    metrics = Metrics(config["model_dir"])
     csv_path = output / "metrics.csv"
     records = pd.read_csv(csv_path).to_dict("records") if csv_path.exists() else []
     done = {(r["case_id"], r["method"]) for r in records}
     try:
+        cases = prepare_cases(config, manifest)
+        metrics = Metrics(config["model_dir"])
         for method in config["methods"]:
             remaining = [c for c in cases if (c["case_id"], method) not in done]
             if not remaining:
@@ -288,12 +344,12 @@ def run_experiment(config):
             try:
                 save_json(output / f"model_{method}.json", engine.provenance)
                 # Exclude downloads/model load and a warm-up pass from timings.
-                first, first_mask, _ = read_case(output, remaining[0])
+                first, _, first_mask, _ = read_case(output, remaining[0])
                 engine.predict(first, first_mask, prompt=remaining[0]["prompt"], seed=config["seed"])
                 for case in remaining:
-                    rgb, mask, folder = read_case(output, case)
-                    result, seconds = engine.timed_predict(rgb, mask, prompt=case["prompt"], seed=config["seed"])
-                    scores = metrics(rgb, result, mask)
+                    source, reference, mask, folder = read_case(output, case)
+                    result, seconds = engine.timed_predict(source, mask, prompt=case["prompt"], seed=config["seed"])
+                    scores = metrics(reference, result, mask)
                     Image.fromarray(result).save(folder / f"{method}.png")
                     records.append({"case_id": case["case_id"], "image_id": case["id"], "method": method,
                                     "target_ratio": case["target_ratio"], "actual_ratio": case["actual_ratio"],

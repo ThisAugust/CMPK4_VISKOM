@@ -67,28 +67,28 @@ def main():
         **NRP 5054241046 · Track I · Telea / LaMa / SD 1.5 Inpainting**
 
         1. Import notebook ini ke Kaggle, aktifkan **GPU** dan **Internet**.
-        2. Tambahkan minimal 10 foto utuh dan 10 frame pendamping. Simpan aslinya dengan EXIF.
-           Pasangkan `raw/photos/foto01.jpg` dengan `raw/nrp/foto01_nrp.jpg` yang memuat NRP dan tanggal di lokasi yang sama.
+        2. Siapkan minimal 10 set. Pasangkan `raw/foto01.jpg` (asli dengan EXIF),
+           `Edited/foto01.png` (salinan dengan koin), dan `nrp/foto01_nrp.jpg` (NRP dan tanggal).
         3. Isi bagian **Pengaturan data**: path dataset, foto bertekstur, dan struktur.
         4. Lihat preview crop/mask, kemudian jalankan eksperimen. Commit HIPOTESIS.md sebelum eksperimen.
 
         Notebook ini mandiri: sel kode pendukung menulis skrip yang dibutuhkan. Tidak perlu clone GitHub.
-        Foto utuh sebelum dimask menjadi acuan untuk eksperimen persegi 10%, 25%, dan 40%.
-        Untuk melihat penghapusan benda pada foto berobjek, gunakan notebook demo dengan foto dan mask baru.
+        Mask persegi 10%, 25%, dan 40% diterapkan pada foto dengan koin.
+        PSNR, SSIM, dan LPIPS memakai foto asli sebagai acuan.
         File asli tidak diubah. Izin orang dalam foto harus dicatat di README.
     '''), md(common_explanation), md("## 1. Setup\nSel kode pendukung dapat dibuka untuk dipelajari saat persiapan viva.")]
     cells += setup(["inpainting.py", "experiments.py", "run_all.py", "demo.py"])
     cells += [md('''
         ## 2. Pengaturan data
-        `DATA_ROOT` menunjuk ke folder yang berisi `photos/` dan `nrp/`.
-        Nama pasangan harus sama dengan tambahan `_nrp`, misalnya `jalan.jpg` dan `jalan_nrp.jpg`.
-        Nama file boleh berbeda dari contoh di bawah. Isi minimal 2 nama di `TEXTURE_FILES`
-        dan 1 nama di `STRUCTURE_FILES` berdasarkan isi fotomu.
+        `DATA_ROOT` menunjuk ke folder yang langsung berisi `raw/`, `Edited/`, dan `nrp/`.
+        Nama dasar editan sama dengan aslinya. Tambahkan `_nrp` pada frame pendamping.
+        Ekspor editan sebagai PNG pada ukuran dan orientasi foto asli, tanpa crop, resize, atau perubahan warna.
+        Isi minimal 2 nama foto asli di `TEXTURE_FILES` dan 1 nama di `STRUCTURE_FILES`.
         Jika memakai prompt, deskripsikan latar yang terlihat di luar mask dan tetapkan sebelum melihat hasil.
     '''), code('''
-        DATA_ROOT = Path('/kaggle/input/GANTI-NAMA-DATASET/raw')
+        DATA_ROOT = Path('/kaggle/input/GANTI-NAMA-DATASET')
         SD_STEPS = 30                         # langkah inferensi: bisa 8, 30, 45, dst.
-        RUN_NAME = 'experiment_steps30'       # ganti nama jika parameter/data berubah
+        RUN_NAME = 'experiment_coin_steps30'  # ganti nama jika parameter/data berubah
         MODEL_DIR = WORK / 'pretrained'       # bobot disimpan sebagai output Kaggle
         TEXTURE_FILES = []                    # contoh: ['rumput.jpg', 'paving.jpg']
         STRUCTURE_FILES = []                  # contoh: ['gedung.jpg']
@@ -96,7 +96,8 @@ def main():
         CENTERS = {}                         # contoh: {'gedung.jpg': (0.5, 0.45)}; koordinat pada crop
 
         config = {
-            'data_root': str(DATA_ROOT), 'manifest': str(WORK / 'data' / 'manifest.csv'),
+            'data_root': str(DATA_ROOT), 'require_edited': True,
+            'manifest': str(WORK / 'data' / 'manifest.csv'),
             'output_dir': str(WORK / 'outputs' / RUN_NAME), 'model_dir': str(MODEL_DIR),
             'image_size': 512, 'mask_ratios': [0.10, 0.25, 0.40],
             'methods': ['telea', 'lama', 'sd'], 'seed': 46, 'telea_radius': 3,
@@ -105,31 +106,38 @@ def main():
             'validate_assignment': True, 'ablation_radii': [1, 3, 5, 7], 'survey_ratio': 0.25,
         }
         from experiments import make_manifest
-        manifest = make_manifest(DATA_ROOT, config['manifest'], TEXTURE_FILES, STRUCTURE_FILES, PROMPTS, CENTERS)
+        manifest = make_manifest(DATA_ROOT, config['manifest'], TEXTURE_FILES, STRUCTURE_FILES,
+                                 PROMPTS, CENTERS, require_edited=config['require_edited'])
         Path('config.json').write_text(json.dumps(config, indent=2), encoding='utf-8')
         display(manifest)
     '''), md('''
         ## 3. Preview foto dan mask (belum menjalankan model)
         Eksperimen memakai center crop persegi lalu resize 512×512 untuk semua metode.
+        Taruh koin di permukaan kosong dekat tengah agar masuk sepenuhnya ke mask 10%,
+        termasuk bayangannya. Gunakan pusat yang sama untuk ketiga ukuran mask.
         Pastikan minimal dua foto punya area bertekstur di dalam mask dan minimal satu mask 40% memotong
-        struktur seperti marka jalan atau tepi trotoar. Gunakan `CENTERS` untuk menggeser mask.
+        struktur seperti marka jalan atau tepi trotoar. Jika koin tidak tepat di tengah, isi `CENTERS`
+        dengan koordinat koin (x, y) pada crop persegi, dalam rentang 0–1.
         Pusat mask harus cukup jauh dari tepi untuk menampung mask 40%.
+        Preview memeriksa ukuran pasangan dan penempatan koin. Selisih ekspor hingga 4 dari 255 per kanal
+        pada crop diabaikan saat memeriksa area di luar mask 10%.
         Pemeriksaan EXIF dan frame pendamping membantu audit, tetapi isi kertas/izin tetap diperiksa sendiri.
     '''), code('''
-        from inpainting import experiment_image, square_mask, masked_input, save_grid
+        from experiments import load_experiment_images
+        from inpainting import square_mask, masked_input, save_grid
         from IPython.display import Image as ShowImage, display
         for row in manifest.to_dict('records'):
-            rgb, _ = experiment_image(DATA_ROOT / row['image'], 512)
-            masks = [square_mask(rgb.shape, ratio, (row['center_x'], row['center_y']))
+            reference, edited, _ = load_experiment_images(config, row)
+            masks = [square_mask(edited.shape, ratio, (row['center_x'], row['center_y']))
                      for ratio in config['mask_ratios']]
             preview = WORK / 'previews' / f"{row['id']}.png"
-            save_grid(preview, [rgb] + [masked_input(rgb, m) for m in masks],
-                      ['Foto acuan', 'Mask 10%', 'Mask 25%', 'Mask 40%'])
-            print(row['id'], row['image'])
+            save_grid(preview, [reference, edited] + [masked_input(edited, m) for m in masks],
+                      ['Foto acuan', 'Foto dengan koin', 'Mask 10%', 'Mask 25%', 'Mask 40%'])
+            print(row['id'], row['image'], row['edited_image'])
             display(ShowImage(filename=str(preview), width=1000))
     '''), md('''
         ## 4. Jalankan seluruh eksperimen
-        **10 foto × 3 mask × 3 metode = 90 hasil**, ditambah ablation radius Telea 1/3/5/7 pada mask 25%.
+        **3 mask × 3 metode per foto**, ditambah ablation radius Telea 1/3/5/7 pada mask 25%.
         Perintah ini juga bisa dijalankan di terminal: `python run_all.py`.
         Download/model loading dan satu warm-up tidak masuk waktu per citra. Metrik dihitung terpisah.
         Jika sesi terputus, jalankan lagi dengan data, kode, dan konfigurasi yang sama; hasil yang sudah lengkap dilewati.
@@ -180,7 +188,7 @@ def main():
         **Ini bobot pretrained yang disalin, bukan hasil training baru.**
         `hf_cache/` hanyalah cache download tambahan; tidak diperlukan untuk notebook demo.
         Buka `02_Demo_Gambar_Baru_Kaggle.ipynb`, tambahkan output ini sebagai input Kaggle,
-        lalu arahkan `MODEL_DIR` ke folder `pretrained`. Tidak perlu menjalankan 90 kasus lagi.
+        lalu arahkan `MODEL_DIR` ke folder `pretrained`.
         Mode offline hanya mencakup pemuatan bobot; dependensi Python tetap harus sudah terpasang.
     '''), code('''
         # Simpan versi paket yang benar-benar dipakai untuk reproduksi.
@@ -188,7 +196,7 @@ def main():
             subprocess.run([sys.executable, '-m', 'pip', 'freeze'], stdout=stream, check=True)
         print('Hasil:', OUT)
         print('Bobot demo:', MODEL_DIR)
-        print('Foto asli tetap berada di:', DATA_ROOT)
+        print('Foto asli tetap berada di:', DATA_ROOT / 'raw')
     '''), md('''
         ## Ringkas arsitektur untuk dipelajari
         **Telea:** mengisi dari batas area hilang dengan informasi piksel di sekitarnya; radius menentukan lingkungan yang dipertimbangkan.
