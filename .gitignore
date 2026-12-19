@@ -1,6 +1,4 @@
-# Temporary: ignore each existing file individually.
-# Remove the exact line for any file you want to add to Git.
-# Newly created files must be added here individually.
+# Temporary ignore rules for local files and generated folders.
 
 /__pycache__/demo.cpython-310.pyc
 /__pycache__/experiments.cpython-310.pyc
@@ -18,5 +16,7 @@
 /LOGBOOK.md
 /README.md
 __pycache__/
+/.pytest_cache/
 /pretrained/
 /outputs/
+/data/
