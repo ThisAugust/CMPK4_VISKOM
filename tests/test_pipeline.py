@@ -264,6 +264,59 @@ def test_coin_experiment_uses_edited_input_and_original_for_metrics(tmp_path, mo
         experiments.load_experiment_images(config, row)
 
 
+def test_case_errors_leave_partial_artifacts_and_retry_on_resume(tmp_path, monkeypatch):
+    config = make_data(tmp_path, count=2)
+    config.update(validate_assignment=False, image_size=256, mask_ratios=[0.25, 0.4, 0.1])
+    manifest = pd.read_csv(config["manifest"])
+    manifest["prompt"] = manifest["id"]
+    manifest.to_csv(config["manifest"], index=False)
+    should_fail = True
+
+    class TestEngine(Inpainter):
+        def __init__(self, method, config):
+            super().__init__("telea", config)
+            self.requested_method = method
+
+        def predict(self, source, mask, *, prompt="", **kwargs):
+            if should_fail and self.requested_method == "sd" and prompt == "foto01" and np.isclose(
+                (mask > 0).mean(), 0.25, atol=0.005
+            ):
+                raise RuntimeError("SD safety checker menandai hasil")
+            return super().predict(source, mask, **kwargs)
+
+        def timed_predict(self, source, mask, *, prompt="", radius=None, **kwargs):
+            if should_fail and (radius == 1 or (
+                self.requested_method == "sd" and prompt == "foto02" and (mask > 0).mean() > 0.3
+            )):
+                raise RuntimeError("Case inference failed")
+            return super().timed_predict(source, mask, prompt=prompt, radius=radius, **kwargs)
+
+    monkeypatch.setattr(experiments, "Inpainter", TestEngine)
+    monkeypatch.setattr(experiments, "Metrics",
+                        lambda _: lambda *_: dict.fromkeys(experiments.METRIC_NAMES, 0.5))
+    output = Path(config["output_dir"])
+    summary = experiments.run_experiment(config)
+    errors = pd.read_csv(output / "case_errors.csv")
+    assert set(errors.loc[errors.stage == "experiment", "case_id"]) == {"foto01_mask25", "foto02_mask40"}
+    assert list(errors.loc[errors.stage == "ablation", "radius"]) == [1, 1]
+    assert not (output / "cases" / "foto01_mask25" / "sd.png").exists()
+    assert not (output / "cases" / "foto02_mask40" / "sd.png").exists()
+    assert (output / "cases" / "foto02_mask10" / "sd.png").is_file()
+    assert summary.loc[summary.method == "sd", "scored_cases"].tolist() == [2, 1, 1]
+    assert pd.read_csv(output / "metrics.csv").shape[0] == 16
+    assert json.loads((output / "run.json").read_text())["state"] == "machine_outputs_partial"
+    key_path = output / "survey" / "private_key.csv"
+    key = pd.read_csv(key_path)
+    assert set(key.case_id) == {"foto02_mask25"}
+
+    should_fail = False
+    experiments.run_experiment(config)
+    assert pd.read_csv(output / "metrics.csv").shape[0] == 18
+    assert pd.read_csv(output / "case_errors.csv").empty
+    assert json.loads((output / "run.json").read_text())["complete"]
+    pd.testing.assert_frame_equal(pd.read_csv(key_path), key)
+
+
 @pytest.mark.parametrize("name", ["01_Eksperimen_Inpainting_Kaggle.ipynb", "02_Demo_Gambar_Baru_Kaggle.ipynb"])
 def test_notebook_code_and_embedded_sources_are_current(name):
     root = Path(__file__).resolve().parents[1]

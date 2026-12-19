@@ -1,34 +1,30 @@
 # CMPK4_VISKOM
 
-Tugas individu CPMK 4 — Visi Komputer.
-
-NRP **5054241046**: D1=6 (Track I), D2 mod 3=1 (model deep kedua), D3 mod 3=0 (mask persegi 10/25/40%).
-Metode: **Telea, LaMa pretrained, Stable Diffusion 1.5 Inpainting**. Skenario: object removal di jalan kampus.
-Tidak ada training/epoch; `sd_steps` adalah jumlah langkah inferensi.
-
 ## Foto yang perlu disiapkan
 
-Siapkan minimal 10 set, misalnya `data/raw/foto01.jpg` (foto asli dengan EXIF), `data/Edited/foto01.png` (salinan dengan koin), dan `data/nrp/foto01_nrp.jpg` (frame NRP + tanggal di lokasi yang sama). Ekspor foto dengan koin sebagai PNG pada ukuran dan orientasi yang sama. Pertahankan piksel latar dan letakkan koin beserta bayangannya di dalam mask terkecil pada crop tengah. Siapkan minimal dua foto dengan area mask bertekstur dan minimal satu kasus mask besar yang memotong struktur.
+Siapkan minimal 10 set foto. Gunakan nama dasar yang sama untuk foto asli dan salinan dengan koin.
 
-Eksperimen menutup koin pada foto editan dengan mask persegi seluas 10%, 25%, dan 40%. Foto asli menjadi acuan metrik. Saat live demo, citra dan mask baru berasal dari dosen.
+- `data/raw/foto01.jpg` memuat foto asli dengan EXIF.
+- `data/Edited/foto01.png` memuat foto dengan koin pada ukuran dan orientasi yang sama. Letakkan koin dan bayangannya di dalam mask 10% pada crop tengah.
+- `data/nrp/foto01_nrp.jpg` memuat frame NRP dan tanggal di lokasi yang sama.
+
+Siapkan minimal dua foto dengan tekstur di area mask dan satu foto dengan garis atau tepi yang terpotong oleh mask 40%.
 
 ## Jalankan di Kaggle
 
 1. Import `01_Eksperimen_Inpainting_Kaggle.ipynb`, aktifkan GPU dan Internet.
 2. Tambahkan dataset pribadi yang berisi folder `raw/`, `Edited/`, dan `nrp/`.
-3. Di bagian Pengaturan data, isi `DATA_ROOT`, minimal dua `TEXTURE_FILES`, dan satu `STRUCTURE_FILES`. Periksa lokasi mask di preview. Lihat apakah mask 40% memotong garis atau tepi pada foto struktur. Ubah `CENTERS` jika perlu.
-4. Tetapkan prompt per foto bila digunakan dan commit `HIPOTESIS.md` sebelum eksperimen. Jalankan seluruh notebook.
+3. Isi `DATA_ROOT`, `TEXTURE_FILES`, dan `STRUCTURE_FILES`. Periksa posisi mask di sel preview dan ubah `CENTERS` bila perlu. Tetapkan prompt melalui `PROMPTS`.
+4. Jalankan seluruh notebook. Sel yang memanggil `run_all.py` menjalankan eksperimen. Sel `RESULTS_RUN_NAME` menampilkan hasil dari folder run yang dipilih.
 5. Simpan versi notebook beserta output. Folder `CMPK4_VISKOM/pretrained` dapat digunakan lagi untuk demo.
 
-Notebook sudah memuat kode pendukung; tidak perlu clone repositori. Dependensi dipasang melalui `requirements.txt`. Jika runtime telah mengimpor versi paket yang berbeda, restart sesi setelah instalasi.
+Sel setup memasang dependensi dari `requirements.txt`. Jika runtime telah mengimpor versi paket yang berbeda, restart sesi setelah instalasi.
 
 ## Demo gambar baru
 
-Import `02_Demo_Gambar_Baru_Kaggle.ipynb`. Isi `IMAGE_PATH`, `MASK_PATH`, `METHOD`, dan `PROMPT`. Gunakan pasangan citra dan mask dari dosen saat live demo. Untuk latihan object removal, mask PNG harus seukuran foto setelah orientasi EXIF. Warnai objek yang akan dihapus dengan putih dan area lain dengan hitam. Isi `PROMPT` dengan latar yang diinginkan untuk SD. `comparison.png` menampilkan foto sebelum penghapusan, masukan bermask, dan hasil tiap metode beserta zoom. Mask yang dikosongkan akan memakai persegi otomatis.
+Import `02_Demo_Gambar_Baru_Kaggle.ipynb`. Isi `IMAGE_PATH`, `MASK_PATH`, `METHOD`, dan `PROMPT`. Mask PNG harus seukuran foto setelah orientasi EXIF. Gunakan putih untuk area yang akan diisi dan hitam untuk area yang dipertahankan. Kosongkan `MASK_PATH` untuk memakai mask persegi otomatis. Hasil demo tersimpan di `comparison.png`.
 
-Untuk memakai bobot lama, tambahkan output eksperimen sebagai input Kaggle, arahkan `MODEL_DIR` ke folder `pretrained`, dan aktifkan `OFFLINE_WEIGHTS`. Dependensi harus tetap terpasang. Bobot LaMa adalah `big-lama.pt`; SD berupa folder `sd15_inpainting/`. Gambar hasil bukan file model.
-
-`TELEA_RADIUS` dan `SD_STEPS` dapat diubah saat demo; tersedia contoh membandingkan satu parameter. Foto baru tidak memerlukan training atau manifest eksperimen.
+Untuk memakai bobot tersimpan, tambahkan output eksperimen sebagai input Kaggle, arahkan `MODEL_DIR` ke folder `pretrained`, dan aktifkan `OFFLINE_WEIGHTS`. Folder tersebut memuat `big-lama.pt` dan `sd15_inpainting/`.
 
 ## Reproduksi melalui terminal
 
@@ -40,13 +36,14 @@ python demo.py --image gambar_baru.jpg --mask mask_baru.png --method all --promp
 python demo.py --image gambar_baru.jpg --mask mask_baru.png --method telea --radius 7
 ```
 
-Eksperimen memakai salinan center crop 512x512, seed 46, dan mask sama untuk semua metode. Area tersembunyi dihapus sebelum masuk model. Di luar mask, piksel asli dipertahankan. PSNR/SSIM/LPIPS dihitung pada seluruh citra dan crop tepat wilayah mask persegi. Waktu per citra mengecualikan download, loading model, warm-up, metrik, dan penyimpanan. Perangkat, versi paket, hash data/kode, serta sumber bobot dicatat. Reproduksi pada perangkat berbeda dapat menghasilkan selisih numerik.
+## Hasil
 
-Output di `outputs/<nama_run>/`: `metrics.csv`, `summary.csv`, `grids/`, `ablation.csv`, `ablation_graph.png`, dan `survey/`. Radius Telea diuji pada 1/3/5/7 piksel. Jika parameter/data/kode berubah, gunakan nama output baru. Untuk mengulang run dengan revision SD yang sama di lingkungan baru, gunakan revision dari `model_sd.json` pada `sd_revision`.
+Folder `outputs/<nama_run>/` memuat `metrics.csv`, `summary.csv`, `case_errors.csv`, `grids/`, hasil ablation, dan paket survei yang tersedia. Foto asli menjadi acuan PSNR, SSIM, dan LPIPS untuk mask 10%, 25%, dan 40%. Kolom `scored_cases` menunjukkan jumlah kasus per rata-rata.
 
-Bagikan hanya folder responden `survey/R01` sampai `R05`; jangan bagikan `private_key.csv`. Isi `votes.csv` dari jawaban asli, lalu `python run_all.py --votes-only`. Pilih sendiri >=3 kasus gagal; notebook menyediakan fungsi menyalin gambar + zoom. Analisis kasus gagal dan perbandingan hipotesis terhadap hasil ditulis sendiri setelah eksperimen.
+Lanjutkan run dengan data, kode, dan konfigurasi yang sama. Gunakan nama output baru jika salah satunya berubah. Untuk mengulang dengan revisi SD yang sama, isi `sd_revision` dengan revisi dari `model_sd.json`.
 
-**Data dan izin:** [isi pernyataan izin orang yang muncul di foto, atau nyatakan tidak ada orang]. Data eksternal hanya pembanding tambahan dengan awalan `ext_`, bukan pengganti 10 foto pribadi. Foto berisi objek bukan acuan latar bersih untuk object removal; contoh tanpa ground truth hanya dinilai secara kualitatif.
+Bagikan hanya folder responden `survey/R01` sampai `R05`. Isi `survey/votes.csv` dengan jawaban responden, lalu jalankan `python run_all.py --votes-only`.
 
-Kode sumber notebook berasal dari `inpainting.py`, `experiments.py`, `run_all.py`, dan `demo.py`. Setelah mengedit modul, regenerasi notebook dengan `python tools/build_notebooks.py`. Bobot tidak di-commit; kode mengunduhnya saat diperlukan.
+## Regenerasi notebook
 
+Jalankan `python tools/build_notebooks.py` setelah mengedit modul Python atau template notebook.

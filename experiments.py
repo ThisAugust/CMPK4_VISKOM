@@ -18,6 +18,12 @@ from inpainting import (Inpainter, Metrics, METHODS, environment_info, experimen
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
 
 
+METRIC_NAMES = [f"{metric}_{region}" for region in ("mask", "full")
+                for metric in ("psnr", "ssim", "lpips")]
+SCORE_COLUMNS = ["case_id", "image_id", "method", "target_ratio", "actual_ratio", "seconds", "device", *METRIC_NAMES]
+ERROR_COLUMNS = ["case_id", "method", "stage", "radius", "error_type", "error"]
+
+
 def make_manifest(data_root, destination, texture_files=(), structure_files=(),
                   prompts=None, centers=None, *, require_edited=False):
     """Pair originals, NRP frames and, when requested, coin edits by stem."""
@@ -191,12 +197,16 @@ def read_case(output, case):
     return source, reference, mask, folder
 
 
+def summarize_scores(frame):
+    grouped = frame.groupby(["method", "target_ratio"])
+    return (grouped[METRIC_NAMES + ["seconds"]].mean()
+            .join(grouped.case_id.nunique().rename("scored_cases")).reset_index())
+
+
 def build_summaries(output):
     output = Path(output)
     frame = pd.read_csv(output / "metrics.csv")
-    metric_names = [f"{metric}_{region}" for region in ("mask", "full")
-                    for metric in ("psnr", "ssim", "lpips")]
-    summary = frame.groupby(["method", "target_ratio"], as_index=False)[metric_names + ["seconds"]].mean()
+    summary = summarize_scores(frame)
     summary.to_csv(output / "summary.csv", index=False)
     for case_id, group in frame.groupby("case_id"):
         folder = output / "cases" / case_id
@@ -213,7 +223,7 @@ def build_summaries(output):
     return summary
 
 
-def run_ablation(config, cases, metrics):
+def run_ablation(config, cases, metrics, record_error):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -225,20 +235,34 @@ def run_ablation(config, cases, metrics):
     records = []
     try:
         for case in chosen:
-            source, reference, mask, _ = read_case(output, case)
+            try:
+                source, reference, mask, _ = read_case(output, case)
+            except Exception as error:
+                record_error(case, "telea", "ablation", error)
+                continue
             for radius in config["ablation_radii"]:
-                result, seconds = engine.timed_predict(source, mask, radius=radius)
+                try:
+                    result, seconds = engine.timed_predict(source, mask, radius=radius)
+                    scores = metrics(reference, result, mask)
+                except Exception as error:
+                    record_error(case, "telea", "ablation", error, radius=radius)
+                    continue
                 destination = output / "ablation" / f"{case['case_id']}_r{radius}.png"
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 Image.fromarray(result).save(destination)
                 records.append({"case_id": case["case_id"], "radius": radius, "seconds": seconds,
-                                **metrics(reference, result, mask)})
+                                **scores})
     finally:
         engine.close()
-    frame = pd.DataFrame(records)
+    frame = pd.DataFrame(records, columns=["case_id", "radius", "seconds", *METRIC_NAMES])
     frame.to_csv(output / "ablation.csv", index=False)
-    means = frame.groupby("radius", as_index=False).mean(numeric_only=True)
+    grouped = frame.groupby("radius")
+    means = (grouped[["seconds", *METRIC_NAMES]].mean()
+             .join(grouped.case_id.nunique().rename("scored_cases")).reset_index())
     means.to_csv(output / "ablation_summary.csv", index=False)
+    if means.empty:
+        (output / "ablation_graph.png").unlink(missing_ok=True)
+        return
     fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
     for ax, metric in zip(axes, ("psnr_mask", "ssim_mask", "lpips_mask")):
         ax.plot(means.radius, means[metric], marker="o")
@@ -250,16 +274,24 @@ def run_ablation(config, cases, metrics):
     plt.close(fig)
 
 
-def prepare_survey(config, cases):
+def prepare_survey(config, cases, done):
     """Create five respondent packets; never generate fake votes."""
     output = Path(config["output_dir"])
     if set(config["methods"]) != set(METHODS):
         return
     folder = output / "survey"
+    key_path = folder / "private_key.csv"
+    selected = [c for c in cases if np.isclose(c["target_ratio"], config.get("survey_ratio", 0.25))
+                and all((c["case_id"], method) in done for method in METHODS)]
+    if key_path.is_file():
+        # Previously shared packets and submitted votes must keep the same A/B/C mapping.
+        published = set(pd.read_csv(key_path, dtype=str).case_id)
+        selected = [c for c in selected if c["case_id"] in published]
+    if not selected:
+        return
     folder.mkdir(exist_ok=True)
     rng = np.random.default_rng(config["seed"])
     keys, blanks = [], []
-    selected = [c for c in cases if np.isclose(c["target_ratio"], config.get("survey_ratio", 0.25))]
     for number in range(1, 6):
         respondent = f"R{number:02d}"
         ordered = rng.permutation(len(selected))
@@ -275,7 +307,7 @@ def prepare_survey(config, cases):
                 keys.append({"respondent_id": respondent, "case_id": case["case_id"],
                              "choice": choice, "method": method})
             blanks.append({"respondent_id": respondent, "case_id": case["case_id"], "choice": ""})
-    pd.DataFrame(keys).to_csv(folder / "private_key.csv", index=False)
+    pd.DataFrame(keys).to_csv(key_path, index=False)
     template = folder / "votes.csv"
     if not template.exists():
         pd.DataFrame(blanks).to_csv(template, index=False)
@@ -332,7 +364,20 @@ def run_experiment(config):
     csv_path = output / "metrics.csv"
     records = pd.read_csv(csv_path).to_dict("records") if csv_path.exists() else []
     done = {(r["case_id"], r["method"]) for r in records}
+    errors = []
+    error_path = output / "case_errors.csv"
+
+    def record_error(case, method, stage, error, radius=None):
+        detail = {"case_id": case["case_id"], "method": method, "stage": stage, "radius": radius,
+                  "error_type": type(error).__name__, "error": str(error)}
+        errors.append(detail)
+        pd.DataFrame(errors, columns=ERROR_COLUMNS).to_csv(error_path, index=False)
+        print(f"  Lewati {detail['case_id']} ({method}, {stage}): {detail['error_type']}: {error}", flush=True)
+
     try:
+        if not csv_path.exists():
+            pd.DataFrame(columns=SCORE_COLUMNS).to_csv(csv_path, index=False)
+        pd.DataFrame(columns=ERROR_COLUMNS).to_csv(error_path, index=False)
         cases = prepare_cases(config, manifest)
         metrics = Metrics(config["model_dir"])
         for method in config["methods"]:
@@ -343,26 +388,37 @@ def run_experiment(config):
             engine = Inpainter(method, config)
             try:
                 save_json(output / f"model_{method}.json", engine.provenance)
-                # Exclude downloads/model load and a warm-up pass from timings.
-                first, _, first_mask, _ = read_case(output, remaining[0])
-                engine.predict(first, first_mask, prompt=remaining[0]["prompt"], seed=config["seed"])
+                warmed_up = False
                 for case in remaining:
-                    source, reference, mask, folder = read_case(output, case)
-                    result, seconds = engine.timed_predict(source, mask, prompt=case["prompt"], seed=config["seed"])
-                    scores = metrics(reference, result, mask)
+                    options = {"prompt": case["prompt"], "seed": config["seed"]}
+                    try:
+                        source, reference, mask, folder = read_case(output, case)
+                        if not warmed_up:
+                            engine.predict(source, mask, **options)
+                            warmed_up = True
+                        result, seconds = engine.timed_predict(source, mask, **options)
+                        scores = metrics(reference, result, mask)
+                    except Exception as error:
+                        record_error(case, method, "experiment", error)
+                        continue
                     Image.fromarray(result).save(folder / f"{method}.png")
                     records.append({"case_id": case["case_id"], "image_id": case["id"], "method": method,
                                     "target_ratio": case["target_ratio"], "actual_ratio": case["actual_ratio"],
                                     "seconds": seconds, "device": "cpu" if method == "telea" else engine.device,
                                     **scores})
-                    pd.DataFrame(records).to_csv(csv_path, index=False)
+                    checkpoint = csv_path.with_suffix(".csv.tmp")
+                    pd.DataFrame(records, columns=SCORE_COLUMNS).to_csv(checkpoint, index=False)
+                    checkpoint.replace(csv_path)
+                    done.add((case["case_id"], method))
                     print(f"  {case['case_id']}: {seconds:.2f} s", flush=True)
             finally:
                 engine.close()
         summary = build_summaries(output)
-        run_ablation(config, cases, metrics)
-        prepare_survey(config, cases)
-        save_json(receipt, {"fingerprint": fingerprint, "state": "machine_outputs_complete", "complete": True,
+        run_ablation(config, cases, metrics, record_error)
+        prepare_survey(config, cases, done)
+        state = "machine_outputs_partial" if errors else "machine_outputs_complete"
+        save_json(receipt, {"fingerprint": fingerprint, "state": state, "complete": not errors,
+                            "skipped_attempts": len(errors),
                             "human_tasks": "Respondent votes, >=3 failure analyses, hypothesis comparison remain manual."})
         return summary
     except Exception as error:
