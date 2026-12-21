@@ -1,4 +1,4 @@
-"""Dataset, repeatable experiments, ablation and respondent sheets."""
+"""Dataset, repeatable experiments, ablation and rating images."""
 from __future__ import annotations
 
 import hashlib
@@ -274,71 +274,37 @@ def run_ablation(config, cases, metrics, record_error):
     plt.close(fig)
 
 
-def prepare_survey(config, cases, done):
-    """Create five respondent packets; never generate fake votes."""
-    output = Path(config["output_dir"])
-    if set(config["methods"]) != set(METHODS):
-        return
-    folder = output / "survey"
-    key_path = folder / "private_key.csv"
-    selected = [c for c in cases if np.isclose(c["target_ratio"], config.get("survey_ratio", 0.25))
-                and all((c["case_id"], method) in done for method in METHODS)]
-    if key_path.is_file():
-        # Previously shared packets and submitted votes must keep the same A/B/C mapping.
-        published = set(pd.read_csv(key_path, dtype=str).case_id)
-        selected = [c for c in selected if c["case_id"] in published]
-    if not selected:
-        return
-    folder.mkdir(exist_ok=True)
-    rng = np.random.default_rng(config["seed"])
-    keys, blanks = [], []
-    for number in range(1, 6):
-        respondent = f"R{number:02d}"
-        ordered = rng.permutation(len(selected))
-        for sequence, index in enumerate(ordered, start=1):
-            case = selected[index]
-            methods = rng.permutation(METHODS)
-            case_folder = output / "cases" / case["case_id"]
-            paths = [case_folder / "input.png"] + [case_folder / f"{m}.png" for m in methods]
-            images = [np.array(read_rgb(p)) for p in paths]
-            save_grid(folder / respondent / f"{sequence:02d}_{case['case_id']}.png", images,
-                      ["Input bermask", "A", "B", "C"])
-            for choice, method in zip("ABC", methods):
-                keys.append({"respondent_id": respondent, "case_id": case["case_id"],
-                             "choice": choice, "method": method})
-            blanks.append({"respondent_id": respondent, "case_id": case["case_id"], "choice": ""})
-    pd.DataFrame(keys).to_csv(key_path, index=False)
-    template = folder / "votes.csv"
-    if not template.exists():
-        pd.DataFrame(blanks).to_csv(template, index=False)
-    (folder / "instructions.txt").write_text(
-        "Pilih A/B/C yang paling realistis untuk tiap gambar. Isi votes.csv.\n"
-        "Bagikan hanya folder R01..R05 kepada responden. Jangan bagikan private_key.csv.\n"
-        "Identitas responden cukup kode; jangan isi jawaban untuk mereka.\n", encoding="utf-8")
-    summarize_votes(output)
-
-
-def summarize_votes(output):
-    folder = Path(output) / "survey"
-    votes = pd.read_csv(folder / "votes.csv", keep_default_na=False, dtype=str)
-    key = pd.read_csv(folder / "private_key.csv", dtype=str)
-    if votes.duplicated(["respondent_id", "case_id"]).any():
-        raise ValueError("Jawaban responden untuk kasus yang sama terduplikasi")
-    votes["choice"] = votes.choice.str.strip().str.upper()
-    filled = votes[votes.choice != ""].copy()
-    if not set(filled.choice) <= set("ABC"):
-        raise ValueError("Pilihan responden harus A, B, atau C")
-    joined = filled.merge(key, on=["respondent_id", "case_id", "choice"], how="left", validate="one_to_one")
-    if joined.method.isna().any():
-        raise ValueError("ID responden/kasus tidak dikenal; gunakan template yang tersedia")
-    counts = joined.groupby("method").size().reindex(METHODS, fill_value=0).rename("votes").reset_index()
-    counts.to_csv(folder / "vote_summary.csv", index=False)
-    expected = key.groupby("respondent_id").case_id.nunique()
-    actual = filled.groupby("respondent_id").case_id.nunique()
-    complete = sum(int(actual.get(r, 0)) == int(n) for r, n in expected.items())
-    save_json(folder / "status.json", {"filled_answers": len(filled), "complete_respondents": int(complete),
-                                      "minimum_met": complete >= 5})
-    return counts
+def export_rating_grids(output):
+    """Write a named and a blind comparison of each complete rating case."""
+    output = Path(output)
+    if not (output / "metrics.csv").is_file():
+        return []
+    config = json.loads((output / "config_used.json").read_text(encoding="utf-8"))
+    scores = pd.read_csv(output / "metrics.csv")
+    if scores.empty:
+        return []
+    rating_ratio = config.get("survey_ratio", 0.25)
+    selected = scores[np.isclose(scores.target_ratio, rating_ratio)]
+    titles = ["Foto asli (tanpa koin)", f"Input bermask {rating_ratio:.0%}"]
+    named_titles = ["A - Telea", "B - LaMa", "C - Stable Diffusion"]
+    pairs = []
+    for case_id, group in selected.groupby("case_id"):
+        if set(group.method) != set(METHODS):
+            continue
+        folder = output / "cases" / case_id
+        paths = [folder / "reference.png", folder / "input.png", *(folder / f"{m}.png" for m in METHODS)]
+        mask_path = folder / "mask.png"
+        if not all(path.is_file() for path in [*paths, mask_path]):
+            continue
+        images = [np.array(read_rgb(path)) for path in paths]
+        with Image.open(mask_path) as image:
+            mask = np.array(image.convert("L"))
+        named = output / "rating" / "named" / f"{case_id}.png"
+        blind = output / "rating" / "google_forms" / f"{case_id}.png"
+        save_grid(named, images, titles + named_titles, mask)
+        save_grid(blind, images, titles + list("ABC"), mask)
+        pairs.append((named, blind))
+    return pairs
 
 
 def run_experiment(config):
@@ -415,7 +381,7 @@ def run_experiment(config):
                 engine.close()
         summary = build_summaries(output)
         run_ablation(config, cases, metrics, record_error)
-        prepare_survey(config, cases, done)
+        export_rating_grids(output)
         state = "machine_outputs_partial" if errors else "machine_outputs_complete"
         save_json(receipt, {"fingerprint": fingerprint, "state": state, "complete": not errors,
                             "skipped_attempts": len(errors),

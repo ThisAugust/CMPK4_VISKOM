@@ -58,7 +58,7 @@ def main():
     cells += [heading("02 Data Configuration"), code('''
         DATA_ROOT = Path('/kaggle/input/datasets/senomynearl/cmpk4-viskom/data')
         SD_STEPS = 30                         # langkah inferensi: bisa 8, 30, 45, dst.
-        RUN_NAME = 'experiment_coin_steps30_shared_prompt_v2'  # ganti nama jika parameter/data berubah
+        RUN_NAME = 'experiment_coin_steps30_shared_prompt_v3'  # nama baru untuk inferensi dari awal
         MODEL_DIR = WORK / 'pretrained'       # bobot disimpan sebagai output Kaggle
         TEXTURE_FILES = ['foto05.jpg', 'foto07.jpg']
         STRUCTURE_FILES = ['foto11.jpg']
@@ -108,7 +108,7 @@ def main():
         from experiments import summarize_scores
 
         RESULTS_RUN_NAME = RUN_NAME
-        # Untuk melihat skor run lama, gunakan 'experiment_coin_steps30_shared_prompt'.
+        # Untuk melihat skor run lama, pilih nama foldernya, misalnya 'experiment_coin_steps30_shared_prompt_v2'.
         OUT = Path(config['output_dir']).with_name(RESULTS_RUN_NAME)
         if (OUT / 'summary.csv').is_file():
             display(pd.read_csv(OUT / 'summary.csv'))
@@ -130,16 +130,24 @@ def main():
         for grid in sorted((OUT / 'grids').glob('*.png'))[:3]:
             print(grid.stem)
             display(ShowImage(filename=str(grid), width=1100))
-    '''), heading("06 Survey and Failure Cases"), code('''
-        from experiments import summarize_votes, export_failure_images
-        if all((OUT / 'survey' / name).is_file() for name in ('votes.csv', 'private_key.csv')):
-            display(summarize_votes(OUT))
-            print((OUT / 'survey' / 'status.json').read_text())
-        else:
-            print('Paket survei belum tersedia.')
+    '''), code('''
+        from experiments import export_failure_images
         FAILURE_CASE_IDS = []  # isi setelah melihat hasil, misalnya ['foto01_mask40', ...]
         if FAILURE_CASE_IDS:
             print(export_failure_images(OUT, FAILURE_CASE_IDS))
+    '''), heading("06 Rating Images"), code('''
+        from IPython.display import Image as ShowImage, display
+        from experiments import export_rating_grids
+
+        rating_output = globals().get('OUT', WORK / 'outputs' / 'experiment_coin_steps30_shared_prompt_v3')
+        pairs = export_rating_grids(rating_output)
+        if pairs:
+            print('Versi dengan nama model:', rating_output / 'rating' / 'named')
+            print('Versi Google Forms:', rating_output / 'rating' / 'google_forms')
+            for example in pairs[0]:
+                display(ShowImage(filename=str(example), width=1200))
+        else:
+            print('Belum ada kasus lengkap untuk penilaian di', rating_output)
     '''), heading("07 Save Outputs"), code('''
         # Simpan versi paket yang benar-benar dipakai untuk reproduksi.
         run_output = Path(config['output_dir'])

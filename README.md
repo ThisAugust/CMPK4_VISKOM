@@ -38,11 +38,11 @@ python demo.py --image gambar_baru.jpg --mask mask_baru.png --method telea --rad
 
 ## Hasil
 
-Folder `outputs/<nama_run>/` memuat `metrics.csv`, `summary.csv`, `case_errors.csv`, `grids/`, hasil ablation, dan paket survei yang tersedia. Foto asli menjadi acuan PSNR, SSIM, dan LPIPS untuk mask 10%, 25%, dan 40%. Kolom `scored_cases` menunjukkan jumlah kasus per rata-rata.
+Folder `outputs/<nama_run>/` memuat `metrics.csv`, `summary.csv`, `case_errors.csv`, `grids/`, hasil ablation, dan gambar penilaian. Foto asli menjadi acuan PSNR, SSIM, dan LPIPS untuk mask 10%, 25%, dan 40%. Kolom `scored_cases` menunjukkan jumlah kasus per rata-rata.
 
 Lanjutkan run dengan data, kode, dan konfigurasi yang sama. Gunakan nama output baru jika salah satunya berubah. Untuk mengulang dengan revisi SD yang sama, isi `sd_revision` dengan revisi dari `model_sd.json`.
 
-Bagikan hanya folder responden `survey/R01` sampai `R05`. Isi `survey/votes.csv` dengan jawaban responden, lalu jalankan `python run_all.py --votes-only`.
+Sel **06 Rating Images** mengekspor dua PNG per kasus mask 25% yang memiliki hasil ketiga metode. Pilih gambar dari `rating/google_forms/` untuk Google Forms dan gunakan pasangan di `rating/named/` untuk mencocokkan label dengan model. A adalah Telea, B adalah LaMa, dan C adalah Stable Diffusion.
 
 ## Regenerasi notebook
 

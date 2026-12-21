@@ -169,7 +169,7 @@ def test_personal_data_checks_and_companion_exclusion(tmp_path):
         experiments.load_manifest(config)
 
 
-def test_pipeline_artifacts_resume_and_real_vote_validation(tmp_path, monkeypatch):
+def test_pipeline_artifacts_and_resume(tmp_path, monkeypatch):
     config = make_data(tmp_path, count=1)
     config.update(validate_assignment=False, image_size=256)
     class TestMetric:
@@ -193,17 +193,6 @@ def test_pipeline_artifacts_resume_and_real_vote_validation(tmp_path, monkeypatc
     assert len(list((output / "grids").glob("*.png"))) == 3
     experiments.run_experiment(config)
     assert len(pd.read_csv(output / "metrics.csv")) == 9, "Resume must not duplicate rows"
-    assert json.loads((output / "survey" / "status.json").read_text())["minimum_met"] is False
-    votes_path = output / "survey" / "votes.csv"
-    votes = pd.read_csv(votes_path)
-    votes["choice"] = "A"
-    votes.to_csv(votes_path, index=False)
-    counts = experiments.summarize_votes(output)
-    assert counts.votes.sum() == 5
-    assert json.loads((output / "survey" / "status.json").read_text())["minimum_met"] is True
-    pd.concat([votes, votes.iloc[[0]]]).to_csv(votes_path, index=False)
-    with pytest.raises(ValueError, match="terduplikasi"):
-        experiments.summarize_votes(output)
     with pytest.raises(ValueError, match="berubah"):
         experiments.run_experiment({**config, "sd_steps": 8})
 
@@ -305,16 +294,48 @@ def test_case_errors_leave_partial_artifacts_and_retry_on_resume(tmp_path, monke
     assert summary.loc[summary.method == "sd", "scored_cases"].tolist() == [2, 1, 1]
     assert pd.read_csv(output / "metrics.csv").shape[0] == 16
     assert json.loads((output / "run.json").read_text())["state"] == "machine_outputs_partial"
-    key_path = output / "survey" / "private_key.csv"
-    key = pd.read_csv(key_path)
-    assert set(key.case_id) == {"foto02_mask25"}
-
     should_fail = False
     experiments.run_experiment(config)
     assert pd.read_csv(output / "metrics.csv").shape[0] == 18
     assert pd.read_csv(output / "case_errors.csv").empty
     assert json.loads((output / "run.json").read_text())["complete"]
-    pd.testing.assert_frame_equal(pd.read_csv(key_path), key)
+
+
+def test_rating_grids_keep_fixed_order_and_hide_names_for_forms(tmp_path, monkeypatch):
+    case_id = "foto01_mask25"
+    case = tmp_path / "cases" / case_id
+    case.mkdir(parents=True)
+    mask = square_mask((16, 16), 0.25)
+    names = ["reference", "input", "telea", "lama", "sd"]
+    for color, name in enumerate(names):
+        image = np.full((16, 16, 3), color, dtype=np.uint8)
+        if name == "input":
+            image[mask > 0] = 0
+        Image.fromarray(image).save(case / f"{name}.png")
+    Image.fromarray(mask).save(case / "mask.png")
+    (tmp_path / "config_used.json").write_text(json.dumps({"survey_ratio": 0.25}), encoding="utf-8")
+    pd.DataFrame([{"case_id": case_id, "target_ratio": 0.25, "method": method}
+                  for method in reversed(experiments.METHODS)]
+                 + [{"case_id": "foto02_mask25", "target_ratio": 0.25, "method": "telea"}]).to_csv(
+        tmp_path / "metrics.csv", index=False)
+
+    calls = []
+
+    def record_grid(path, images, titles, zoom_mask):
+        assert [int(image[0, 0, 0]) for image in images] == list(range(5))
+        assert not images[1][mask > 0].any()
+        assert np.array_equal(zoom_mask, mask)
+        calls.append((path, titles))
+
+    monkeypatch.setattr(experiments, "save_grid", record_grid)
+    named = tmp_path / "rating" / "named" / f"{case_id}.png"
+    forms = tmp_path / "rating" / "google_forms" / f"{case_id}.png"
+    assert experiments.export_rating_grids(tmp_path) == [(named, forms)]
+    before = ["Foto asli (tanpa koin)", "Input bermask 25%"]
+    assert calls == [
+        (named, before + ["A - Telea", "B - LaMa", "C - Stable Diffusion"]),
+        (forms, before + ["A", "B", "C"]),
+    ]
 
 
 @pytest.mark.parametrize("name", ["01_Eksperimen_Inpainting_Kaggle.ipynb", "02_Demo_Gambar_Baru_Kaggle.ipynb"])
