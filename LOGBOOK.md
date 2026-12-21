@@ -10,3 +10,5 @@ NRP: 5054241046
 | 14 Desember 2026 | Memeriksa aturan ground truth, variasi mask berdasarkan NRP, dan input live demo pada PDF tugas dengan bantuan Codex. | Eksperimen memakai foto utuh sebelum dimask. Demo object removal menerima citra dan mask baru serta menampilkan foto sebelum penghapusan. | Masukkan foto pribadi dan frame NRP, periksa area mask, lalu jalankan eksperimen. |
 |16 Desember 2026| edit picture| tambahin photoshop for removal background| inference
 |19 Desember 2026| inference| inference| nunggu feedback from other peeps|
+|22 Desember 2026| cek rekap survei dan CSV eksperimen| 11 responden, 110 suara. Safety checker SD 1.5 menandai hasil foto04 pada mask 25%| tambah catatan 10 vs 11 foto di slide 3|
+|22 Desember 2026| cek repo dan presentasi sesuai rubrik| 18 tes lokal lolos. 11 foto asli ber-EXIF dan frame NRP ada di arsip lokal| siapkan akses data untuk dosen dan rekam video demo|
