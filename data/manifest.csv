@@ -1,0 +1,12 @@
+id,image,nrp_frame,prompt,center_x,center_y,texture,structure,edited_image
+foto01,raw/foto01.jpg,nrp/foto01_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto01.png
+foto02,raw/foto02.jpg,nrp/foto02_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto02.png
+foto03,raw/foto03.jpg,nrp/foto03_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto03.png
+foto04,raw/foto04.jpg,nrp/foto04_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto04.png
+foto05,raw/foto05.jpg,nrp/foto05_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,1,0,Edited/foto05.png
+foto06,raw/foto06.jpg,nrp/foto06_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto06.png
+foto07,raw/foto07.jpg,nrp/foto07_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,1,0,Edited/foto07.png
+foto08,raw/foto08.jpg,nrp/foto08_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto08.png
+foto09,raw/foto09.jpg,nrp/foto09_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto09.png
+foto10,raw/foto10.jpg,nrp/foto10_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,0,Edited/foto10.png
+foto11,raw/foto11.jpg,nrp/foto11_nrp.jpg,"A seamless, realistic continuation of the surrounding background, matching its texture, colors, lighting, and lines.",0.5,0.5,0,1,Edited/foto11.png

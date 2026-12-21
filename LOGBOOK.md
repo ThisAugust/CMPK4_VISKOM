@@ -12,3 +12,4 @@ NRP: 5054241046
 |19 Desember 2026| inference| inference| nunggu feedback from other peeps|
 |22 Desember 2026| cek rekap survei dan CSV eksperimen| 11 responden, 110 suara. Safety checker SD 1.5 menandai hasil foto04 pada mask 25%| tambah catatan 10 vs 11 foto di slide 3|
 |22 Desember 2026| cek repo dan presentasi sesuai rubrik| 18 tes lokal lolos. 11 foto asli ber-EXIF dan frame NRP ada di arsip lokal| siapkan akses data untuk dosen dan rekam video demo|
+|22 Desember 2026| lengkapi repo dan uji reproduksi| manifest dan 11 set foto tervalidasi. Skor 33 kasus Telea dan 44 percobaan ablation cocok dengan arsip Kaggle. CSV survei tanpa nama menghasilkan 110 suara| jalankan ulang tiga metode di Kaggle dan pastikan dosen punya akses GitHub|

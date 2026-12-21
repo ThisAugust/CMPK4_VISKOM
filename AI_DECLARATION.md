@@ -11,4 +11,4 @@ NRP: 5054241046
 |Codex (GPT-6) | Template eksperimen koin| pakai foto editan, skor pakai foto asli| kode pasang foto, mask 10/25/40%, scoring, tes| koreksi saran awal, foto editan masuk eksperimen sesuai klarifikasi dosen|
 |Codex | Gambar rating| tampilin mask 25%, buang foto koin| ubah notebook Kaggle dan kode ekspor A/B/C, hapus rekap vote lama, update tes| saya minta panel mask 25% tanpa foto koin|
 |Codex (GPT-6) | cek angka dan referensi presentasi| Buat hitung rata-rata hasil, mending dibagi 10 atau 11 kalau hasil SD 1.5 untuk foto04 pada mask 25% ditandai safety checker?| cek CSV dan referensi, saran pembagi, draf catatan foto04 di slide 3| Saya cantumkan 10 foto untuk survei dan tabel perbandingan, serta 11 foto untuk eksperimen dan ablation Telea. Saya kasih catatan di slide 3 untuk menjelaskan kenapa foto04 dikeluarkan dari survei dan tabel perbandingan.|
- 
+|Codex (GPT-6) | rapihin repo untuk reproduksi| masukin manifest dan data, hapus nama dari CSV, update README dan cek run_all.py| README, manifest, ekspor survei tanpa nama, skrip rekap, dan notebook eksperimen| saya pakai data dan hasil Kaggle yang sudah ada dan minta arsip survei tanpa nama|

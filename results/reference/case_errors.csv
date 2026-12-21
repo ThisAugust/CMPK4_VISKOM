@@ -1,0 +1,2 @@
+case_id,method,stage,radius,error_type,error
+foto04_mask25,sd,experiment,,RuntimeError,SD safety checker menandai hasil; hasil tidak dinilai sebagai output normal.

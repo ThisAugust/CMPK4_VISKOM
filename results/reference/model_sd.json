@@ -1,0 +1,5 @@
+{
+  "method": "sd",
+  "source": "stable-diffusion-v1-5/stable-diffusion-inpainting",
+  "revision": "8a4288a76071f7280aedbdb3253bdb9e9d5d84bb"
+}

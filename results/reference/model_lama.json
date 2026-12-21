@@ -1,0 +1,7 @@
+{
+  "method": "lama",
+  "source": "https://github.com/enesmsahin/simple-lama-inpainting/releases/download/v0.1.0/big-lama.pt",
+  "sha256": "7ba7aa7ac37a4d41fdbbeba3a2af7ead18058552997e3a3cd1a3b2210c9e6b4c",
+  "file": "big-lama.pt",
+  "format": "TorchScript export of big-LaMa"
+}

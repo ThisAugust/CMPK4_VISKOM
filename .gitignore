@@ -1,24 +1,26 @@
 # Temporary ignore rules for local files and generated folders.
 
-/__pycache__/demo.cpython-310.pyc
-/__pycache__/experiments.cpython-310.pyc
-/__pycache__/inpainting.cpython-310.pyc
-/__pycache__/run_all.cpython-310.pyc
-/.gitignore
-/.pytest_cache/.gitignore
-/.pytest_cache/CACHEDIR.TAG
-/.pytest_cache/README.md
-/.pytest_cache/v/cache/lastfailed
-/.pytest_cache/v/cache/nodeids
-/.pytest_cache/v/cache/stepwise
-/AI_DECLARATION.md
-/HIPOTESIS.md
-/LOGBOOK.md
-/README.md
 __pycache__/
 /.pytest_cache/
 /pretrained/
 /outputs/
-/data/
+/kaggle_run/
 /PRIVATE_NOTES.md
-data_CMPK4.ZIP
+/*.[zZ][iI][pP]
+
+# Track the experiment inputs and the name-free survey export only.
+/data/*
+!/data/manifest.csv
+!/data/raw/
+/data/raw/*
+!/data/raw/foto[0-9][0-9].jpg
+!/data/Edited/
+/data/Edited/*
+!/data/Edited/foto[0-9][0-9].png
+!/data/nrp/
+/data/nrp/*
+!/data/nrp/foto[0-9][0-9]_nrp.jpg
+!/data/survey/
+/data/survey/*
+!/data/survey/responses.csv
+!/data/survey/questions.csv

@@ -54,11 +54,11 @@ def write(name, cells):
 
 
 def main():
-    cells = [heading("01 Setup"), *setup(["inpainting.py", "experiments.py", "run_all.py", "demo.py"])]
+    cells = [heading("01 Setup"), *setup(["inpainting.py", "experiments.py", "report.py", "run_all.py", "demo.py"])]
     cells += [heading("02 Data Configuration"), code('''
         DATA_ROOT = Path('/kaggle/input/datasets/senomynearl/cmpk4-viskom/data')
         SD_STEPS = 30                         # langkah inferensi: bisa 8, 30, 45, dst.
-        RUN_NAME = 'experiment_coin_steps30_shared_prompt_v3'  # nama baru untuk inferensi dari awal
+        RUN_NAME = 'cpmk4_reproduksi'         # nama baru untuk inferensi dari awal
         MODEL_DIR = WORK / 'pretrained'       # bobot disimpan sebagai output Kaggle
         TEXTURE_FILES = ['foto05.jpg', 'foto07.jpg']
         STRUCTURE_FILES = ['foto11.jpg']
@@ -76,12 +76,19 @@ def main():
             'image_size': 512, 'mask_ratios': [0.10, 0.25, 0.40],
             'methods': ['telea', 'lama', 'sd'], 'seed': 46, 'telea_radius': 3,
             'sd_steps': SD_STEPS, 'sd_guidance': 7.5, 'sd_offload': True,
-            'sd_revision': 'main', 'device': 'cuda', 'offline': False,
+            'sd_revision': '8a4288a76071f7280aedbdb3253bdb9e9d5d84bb', 'device': 'cuda', 'offline': False,
             'validate_assignment': True, 'ablation_radii': [1, 3, 5, 7], 'survey_ratio': 0.25,
         }
-        from experiments import make_manifest
-        manifest = make_manifest(DATA_ROOT, config['manifest'], TEXTURE_FILES, STRUCTURE_FILES,
-                                 PROMPTS, CENTERS, require_edited=config['require_edited'])
+        from experiments import load_manifest, make_manifest
+        if (DATA_ROOT / 'manifest.csv').is_file():
+            config['manifest'] = str(DATA_ROOT / 'manifest.csv')
+            manifest, _ = load_manifest(config)
+        else:
+            manifest = make_manifest(DATA_ROOT, config['manifest'], TEXTURE_FILES, STRUCTURE_FILES,
+                                     PROMPTS, CENTERS, require_edited=config['require_edited'])
+        survey = DATA_ROOT / 'survey'
+        if (survey / 'responses.csv').is_file() and (survey / 'questions.csv').is_file():
+            config['survey_dir'] = str(survey)
         Path('config.json').write_text(json.dumps(config, indent=2), encoding='utf-8')
         display(manifest)
     '''), heading("03 Mask Preview"), code('''
@@ -139,7 +146,7 @@ def main():
         from IPython.display import Image as ShowImage, display
         from experiments import export_rating_grids
 
-        rating_output = globals().get('OUT', WORK / 'outputs' / 'experiment_coin_steps30_shared_prompt_v3')
+        rating_output = globals().get('OUT', Path(config['output_dir']))
         pairs = export_rating_grids(rating_output)
         if pairs:
             print('Versi dengan nama model:', rating_output / 'rating' / 'named')
